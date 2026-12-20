@@ -15,12 +15,43 @@
     background: linear-gradient(#120c12b8, transparent); pointer-events: none; }
   h1 { font-size: clamp(16px, 2.1vw, 26px); font-weight: 650; letter-spacing: -.035em; margin: 0; }
   @media (max-width: 540px) { header { padding: 14px 14px 28px; } }
+  
+  header { z-index: 1; }
+  .celebration { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center;
+    padding: 20px; background: #100914aa; backdrop-filter: blur(5px); }
+  .celebration[hidden], .sound-toggle[hidden] { display: none; }
+  .celebration-card { width: min(90vw, 390px); padding: 30px 22px; text-align: center;
+    border: 1px solid #eaa6be55; border-radius: 24px; background: #1c1421e8;
+    box-shadow: 0 12px 60px #0008, 0 0 36px #d779a333; }
+  .celebration-card h2 { margin: 0 0 10px; font-size: clamp(24px, 7vw, 34px); }
+  .celebration-card p { margin: 0 0 20px; color: #ebc9d7; line-height: 1.5; }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; }
+  .celebrate-button { border: 0; border-radius: 999px; padding: 13px 22px; color: #28101b;
+    background: #f4afc9; font-weight: 700; }
+  .silent-button { display: block; margin: 14px auto 0; padding: 5px; border: 0;
+    background: transparent; color: #e1c7d2; text-decoration: underline; }
+  .celebration-card .status { margin: 10px 0 0; font-size: 13px; }
+  .sound-toggle { position: fixed; z-index: 2; top: 12px; right: 12px; border: 1px solid #eaa6be66;
+    border-radius: 999px; padding: 8px 12px; background: #231a27dd; color: #f5e9ed; font-size: 13px; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  @media (max-width: 540px) { .sound-toggle { top: 8px; right: 8px; padding: 7px 9px; } }
   </style>
 </head>
 <body>
   <main>
     <div class="stage"><canvas id="art" width="826" height="1468" role="img" aria-label="Animated pink sakura bouquet with a glowing moon, lavender ribbon and falling petals"></canvas></div>
     <header><h1>Happy Birthday Arpita</h1></header>
+    <section id="celebration" class="celebration" aria-labelledby="celebration-title">
+      <div class="celebration-card">
+        <h2 id="celebration-title">Happy Birthday Arpita 🌸</h2>
+        <p>Tap to celebrate with music</p>
+        <button type="button" id="celebrate" class="celebrate-button">Tap to Celebrate 🎂</button>
+        <button type="button" id="silent" class="silent-button">Continue without music</button>
+        <p id="music-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <audio id="birthday-audio" src="golden-brown.m4a" preload="auto" loop></audio>
+    <button type="button" id="sound-toggle" class="sound-toggle" aria-pressed="false" hidden>Music off</button>
   </main>
   <script>
   (() => {
@@ -441,8 +472,9 @@
       out.fillText(`bloom ${Math.round(meta.bloom*100)}%   wind ${Math.round(meta.gust*100)}%`,18,cssH-31);
       out.fillText(`letters ${letters.toLocaleString('en-US')}`,18,cssH-18);
     }
-    let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let seconds=playing?0:4, last=0, resizeFrame=0;
+    let playing=false;
+    let seconds=4, last=0, resizeFrame=0;
+    let started=false;
     function draw() { ascii(renderScene(seconds)); }
     function resize() {
       const width=Math.max(1,art.clientWidth), height=Math.max(1,art.clientHeight), aspect=width/height;
@@ -494,6 +526,7 @@
     }
     art.addEventListener('dblclick',toggleFullscreen);
     document.addEventListener('keydown',e=>{
+      if(!started || e.target.closest('button, a, input, textarea, select')) return;
       if(e.key.toLowerCase()==='f') { e.preventDefault(); toggleFullscreen(); }
       if(e.code==='Space') { e.preventDefault(); playing=!playing; last=0; }
       if(e.key.toLowerCase()==='r') { seconds=0; playing=true; last=0; draw(); }
@@ -501,6 +534,38 @@
     window.addEventListener('resize',scheduleResize);
     document.addEventListener('fullscreenchange',scheduleResize);
     document.addEventListener('webkitfullscreenchange',scheduleResize);
+    const overlay=document.getElementById('celebration');
+    const celebrate=document.getElementById('celebrate');
+    const silent=document.getElementById('silent');
+    const audio=document.getElementById('birthday-audio');
+    const sound=document.getElementById('sound-toggle');
+    const status=document.getElementById('music-status');
+    function updateSound() {
+      const on=!audio.paused;
+      sound.textContent=on?'Music on':'Music off';
+      sound.setAttribute('aria-pressed',String(on));
+    }
+    function begin() {
+      started=true; overlay.hidden=true; sound.hidden=false;
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      seconds=reduced?4:0; playing=!reduced; last=0; draw(); updateSound();
+    }
+    celebrate.addEventListener('click',()=>{
+      celebrate.disabled=true; status.textContent='Loading music…';
+      audio.play().then(()=>{ status.textContent=''; begin(); }).catch(()=>{
+        celebrate.disabled=false;
+        status.textContent='Music could not start. Try again or continue without music.';
+      });
+    });
+    silent.addEventListener('click',()=>{ audio.pause(); begin(); });
+    sound.addEventListener('click',()=>{
+      if(audio.paused) audio.play().then(updateSound).catch(()=>{
+        sound.textContent='Music unavailable'; sound.setAttribute('aria-pressed','false');
+      });
+      else { audio.pause(); updateSound(); }
+    });
+    audio.addEventListener('play',updateSound);
+    audio.addEventListener('pause',updateSound);
     resize(); requestAnimationFrame(frame);
   })();
   </script>
