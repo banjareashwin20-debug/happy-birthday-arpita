@@ -63,7 +63,7 @@
   (() => {
     'use strict';
     const W = 413, H = 734, TAU = Math.PI * 2;
-    const SX = 3, SY = 5;
+    let compact=false, SX=3, SY=5;
     let COLS = 184, ROWS = 204, cw = W / COLS, ch = H / ROWS;
     let view = { x: 0, y: 0, w: W, h: H, landscape: false };
     const art = document.getElementById('art');
@@ -189,7 +189,8 @@
       phase:random(i+1150), rate:1+Math.floor(random(i+1270)*3), life:1+Math.floor(random(i+1400)*2),
       size:.45+random(i+1520)**3.5*1.25
     }));
-    let wideDust=[];
+    const compactDust=dust.filter((_,i)=>i%2===0);
+    let wideDust=[], sceneDust=dust;
     const sparkles=Array.from({length:65},(_,i)=>{
       const f=6+i%(flowers.length-6), a=random(i+1800)*TAU, r=15+random(i+1900)**1.4*65;
       return {f, dx:Math.cos(a)*r, dy:Math.sin(a)*r, phase:random(i+2000), rate:3+Math.floor(random(i+2100)*4), reach:6+random(i+2200)**1.8*11};
@@ -206,7 +207,7 @@
     petalPath.bezierCurveTo(1.03,-.31,1.06,-.12,.95,0);
     petalPath.bezierCurveTo(1.06,.12,1.03,.31,.84,.40);
     petalPath.bezierCurveTo(.57,.51,.24,.08,0,0); petalPath.closePath();
-    function drawPetal(factor=1, shade=0, detailed=true) {
+    function drawPetal(factor=1, shade=0, detailed=!compact) {
       const lit=gradient(.04,-.25,.97,.24,[[0,'#773441'],[.25,'#aa596b'],[.60,'#d89ca5'],[.88,'#f4c5c0'],[1,'#fbd8ca']]);
       fill(petalPath,lit,K.petal);
       if(detailed) {
@@ -238,8 +239,8 @@
         });
         if(bloom>.3) {
           fill(circle(0,0,.15),'#843b4b',K.pollen);
-          for(let j=0;j<18;j++) {
-            const a=TAU*(j+random(i*30+j+3400)*.45)/18, r=.19+.19*random(i*30+j+3500);
+          for(let j=0,n=compact?7:18;j<n;j++) {
+            const a=TAU*(j+random(i*30+j+3400)*.45)/n, r=.19+.19*random(i*30+j+3500);
             const tip=[Math.cos(a)*r,Math.sin(a)*r];
             stroke(line([0,0],[tip[0]*.48,tip[1]*.48],tip),'#d98b79',.015,K.pollen,.85);
             fill(circle(tip[0],tip[1],.026),'#f1aa89',K.pollen);
@@ -256,13 +257,13 @@
         const w=width*(fork ? .72+.28*Math.cos(TAU*1.15*t+.6) : .38+.62*Math.sin(Math.PI*t)**.6);
         return [p[0]-(b[1]-a[1])/d*w*v,p[1]+(b[0]-a[0])/d*w*v];
       };
-      const end=clamp(progress), pts=[];
-      for(let i=0;i<=45;i++) pts.push(edge(end*i/45,-1));
-      for(let i=45;i>=0;i--) pts.push(edge(end*i/45,1));
+      const end=clamp(progress), pts=[], segments=compact?18:45, detail=compact?14:36;
+      for(let i=0;i<=segments;i++) pts.push(edge(end*i/segments,-1));
+      for(let i=segments;i>=0;i--) pts.push(edge(end*i/segments,1));
       const p=poly(pts,true), a=pathAt(0), b=pathAt(end);
       fill(p,gradient(a[0]-width,a[1]-width,b[0]+width,b[1]+width,[[0,'#372649'],[.25,'#604674'],[.49,'#9a7ab9'],[.68,'#523963'],[1,'#9877ae']]),kind);
-      for(let v=-.9;v<=.91;v+=.22) {
-        const q=[]; for(let i=0;i<=36;i++) q.push(edge(end*i/36,v));
+      for(let v=-.9;v<=.91;v+=compact ? .55 : .22) {
+        const q=[]; for(let i=0;i<=detail;i++) q.push(edge(end*i/detail,v));
         stroke(poly(q),Math.abs(v)>.75?'#d9b9ec':'#b093d0',Math.abs(v)>.75?.52:.23,0,Math.abs(v)>.75?.72:.42);
       }
       if(fork && end>.99) {
@@ -281,16 +282,16 @@
         const end=spline(rim,a); end[1]+=2.2*Math.sin(TAU*2.6*a+.7)*Math.sin(Math.PI*a);
         const p=bez(start,mid,end,t); p[0]+=wind*Math.max(0,(516-p[1])/290)**1.6; return p;
       };
-      const tmax=clamp(amount), pts=[];
-      for(let i=0;i<=20;i++) pts.push(at(0,tmax*i/20));
-      for(let i=1;i<=60;i++) pts.push(at(i/60,tmax));
-      for(let i=20;i>=0;i--) pts.push(at(1,tmax*i/20));
+      const tmax=clamp(amount), pts=[], slices=compact?22:60, along=compact?8:22;
+      for(let i=0;i<=along;i++) pts.push(at(0,tmax*i/along));
+      for(let i=1;i<=slices;i++) pts.push(at(i/slices,tmax));
+      for(let i=along;i>=0;i--) pts.push(at(1,tmax*i/along));
       const p=poly(pts,true), back=type==='back';
       const g=gradient(155,414,299,522,back?[[0,'#887482'],[.48,'#c0abb9'],[1,'#786574']]:[[0,'#e5d1d7'],[.22,'#aa929f'],[.47,'#e6d1dc'],[.68,'#c4afbc'],[.85,'#f2dce2'],[1,'#a38a9d']]);
       fill(p,g,K.wrap,back?.85:.91);
-      for(let i=0;i<=60;i++) {
-        const a=i/60, q=[];
-        for(let j=0;j<=22;j++) q.push(at(a,tmax*j/22));
+      for(let i=0;i<=slices;i++) {
+        const a=i/slices, q=[];
+        for(let j=0;j<=along;j++) q.push(at(a,tmax*j/along));
         const bright=(.5+.5*Math.sin(a*TAU*8+Math.sin(a*TAU*2)*1.3));
         stroke(poly(q),bright>.64?'#fff0ed':'#816a7b',bright>.64?.72:.34,0,bright>.64?.64:.48);
         if(i%3===0) stroke(poly(q),'#f4dae0',.24,0,.34);
@@ -364,7 +365,7 @@
         ctx.globalAlpha=glow; ctx.drawImage(moon,moonX-moonR*93/92,moonY-moonR*93/92,moonR*186/92,moonR*186/92); ctx.globalAlpha=1;
         mask.fillStyle=`rgb(${K.moon*28},0,0)`; mask.fill(circle(moonX,moonY,moonR));
       }
-      for(const d of view.landscape?dust.concat(wideDust):dust) {
+      for(const d of sceneDust) {
         const age=fract(turn*d.life+d.phase), light=Math.sin(Math.PI*age)**1.5*(.55+.45*Math.sin(TAU*(d.rate*turn+d.phase))**2);
         if(light<.08) continue;
         const x=d.x+d.dx*(age-.5), y=d.y+d.dy*(age-.5);
@@ -383,7 +384,8 @@
       }
       function stormPetals(front) {
         if(seconds<4-.13*11) return;
-        for(const s of storm) {
+        for(let si=0;si<(compact?25:storm.length);si++) {
+          const s=storm[si];
           const age=fract(turn-s.start)*11/s.life;
           if(age>=1 || s.front!==front) continue;
           const x=view.landscape ? view.x-25+(view.w+50)*age : W/2-251+502*age;
@@ -426,7 +428,8 @@
         ribbon([[0,0],[-14,-8],[-32,3],[-43,19],[-33,25],[-16,13],[0,3]],6.6,K.ribbon,bow);
         fill(circle(0,1,5.5),gradient(-5,-5,5,7,[[0,'#a98ac9'],[.5,'#604775'],[1,'#3c2a54']]),K.ribbon);
       });
-      for(const s of sparkles) {
+      for(let si=0;si<(compact?30:sparkles.length);si++) {
+        const s=sparkles[si];
         const light=(.5+.5*Math.cos(TAU*(s.rate*turn+s.phase)))**7*smooth(1.9,3.6,seconds);
         if(places[s.f]) glowStar(places[s.f][0]+s.dx,places[s.f][1]+s.dy,s.reach,light);
       }
@@ -441,7 +444,8 @@
       out.setTransform(1,0,0,1,0,0); out.fillStyle='#000'; out.fillRect(0,0,ow,oh);
       const ox=ow/view.w, oy=oh/view.h;
       out.setTransform(ox,0,0,oy,-view.x*ox,-view.y*oy);
-      out.globalAlpha=.29; out.filter='blur(9px)'; out.drawImage(scene,view.x,view.y,view.w,view.h); out.filter='none'; out.globalAlpha=.12; out.drawImage(scene,view.x,view.y,view.w,view.h); out.globalAlpha=1;
+      if(!compact) { out.globalAlpha=.29; out.filter='blur(9px)'; out.drawImage(scene,view.x,view.y,view.w,view.h); }
+      out.filter='none'; out.globalAlpha=compact ? .16 : .12; out.drawImage(scene,view.x,view.y,view.w,view.h); out.globalAlpha=1;
       out.font=`bold ${ch*.97}px Consolas, 'Courier New', monospace`; out.textAlign='center'; out.textBaseline='middle';
       let letters=0;
       const edgeChars=['|','/','-','\\'];
@@ -452,7 +456,7 @@
           const p=(((row*SY+yy)*scene.width)+(col*SX+xx))*4;
           const pr=pixels[p], pg=pixels[p+1], pb=pixels[p+2], l=.30*pr+.59*pg+.11*pb;
           r+=pr; g+=pg; b+=pb; peak=Math.max(peak,l); low=Math.min(low,l);
-          dx+=l*(xx-1); dy+=l*(yy-2);
+          dx+=l*(xx-(SX-1)/2); dy+=l*(yy-(SY-1)/2);
           const w=l*l; wr+=pr*w; wg+=pg*w; wb+=pb*w; weight+=w;
         }
         const count=SX*SY; r/=count; g/=count; b/=count;
@@ -479,7 +483,7 @@
       out.fillText(`letters ${letters.toLocaleString('en-US')}`,18,cssH-18);
     }
     let playing=false;
-    let seconds=4, last=0, resizeFrame=0;
+    let seconds=4, last=0, resizeFrame=0, nextFrame=0, mobileFps=20, drawAverage=0, measuredFrames=0;
     let started=false;
     function draw() { ascii(renderScene(seconds)); }
     function resize() {
@@ -494,30 +498,48 @@
         const h=W/aspect;
         view={x:0,y:(H-h)/2,w:W,h,landscape:false};
       }
-      const ratio=Math.min(window.devicePixelRatio||1,2,2560/width,1600/height);
+      compact=matchMedia('(pointer: coarse)').matches || Math.min(width,height)<=600;
+      SX=compact?2:3; SY=compact?3:5;
+      mobileFps=20; drawAverage=0; measuredFrames=0;
+      const ratio=Math.min(window.devicePixelRatio||1,compact?1.25:2,(compact?1500:2560)/width,(compact?1400:1600)/height);
       art.width=Math.max(1,Math.round(width*ratio)); art.height=Math.max(1,Math.round(height*ratio));
-      COLS=Math.max(96,Math.min(400,Math.round(view.w/2.245)));
-      ROWS=Math.max(48,Math.min(340,Math.round(COLS*.624/aspect)));
+      COLS=compact?Math.max(78,Math.min(150,Math.round(view.w/3.1))):Math.max(96,Math.min(400,Math.round(view.w/2.245)));
+      ROWS=Math.max(compact?40:48,Math.min(compact?230:340,Math.round(COLS*.624/aspect)));
       cw=view.w/COLS; ch=view.h/ROWS;
       scene.width=COLS*SX; scene.height=ROWS*SY; ids.width=COLS; ids.height=ROWS;
-      wideDust=Array.from({length:450},(_,i)=>({
+      wideDust=Array.from({length:compact?130:450},(_,i)=>({
         x:view.x+random(i+4100)*view.w, y:view.y+random(i+4700)*view.h,
         dx:(random(i+5300)-.4)*14, dy:-8-random(i+5900)*26,
         phase:random(i+6500), rate:1+Math.floor(random(i+7100)*3), life:1+Math.floor(random(i+7700)*2),
         size:.45+random(i+8300)**3.5*1.25
       }));
+      const dustBase=compact?compactDust:dust;
+      sceneDust=view.landscape?dustBase.concat(wideDust):dustBase;
       draw();
     }
     function scheduleResize() {
       cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(resize);
     }
     function frame(now) {
-      if(!last) last=now;
-      if(playing && now-last>=1000/24) {
-        seconds+=Math.min((now-last)/1000,.15); last=now;
-        if(seconds>=15) seconds=4+(seconds-15)%11;
-        draw();
-      } else if(!playing) last=now;
+      if(!playing) {
+        last=0; nextFrame=0;
+      } else {
+        if(!last) { last=now; nextFrame=now; }
+        const interval=1000/(compact?mobileFps:24);
+        if(now+.5>=nextFrame) {
+          seconds+=Math.min((now-last)/1000,.15); last=now;
+          if(seconds>=15) seconds=4+(seconds-15)%11;
+          nextFrame+=interval;
+          if(nextFrame<now-interval) nextFrame=now+interval;
+          const before=compact?performance.now():0;
+          draw();
+          if(compact) {
+            const cost=performance.now()-before;
+            drawAverage=measuredFrames?drawAverage*.8+cost*.2:cost;
+            if(++measuredFrames%10===0) mobileFps=clamp(Math.floor(1000/Math.max(50,drawAverage*1.6)),12,20);
+          }
+        }
+      }
       requestAnimationFrame(frame);
     }
     async function toggleFullscreen() {
@@ -537,6 +559,7 @@
       if(e.code==='Space') { e.preventDefault(); playing=!playing; last=0; }
       if(e.key.toLowerCase()==='r') { seconds=0; playing=true; last=0; draw(); }
     });
+    document.addEventListener('visibilitychange',()=>{ last=0; nextFrame=0; });
     window.addEventListener('resize',scheduleResize);
     document.addEventListener('fullscreenchange',scheduleResize);
     document.addEventListener('webkitfullscreenchange',scheduleResize);
