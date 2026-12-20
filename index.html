@@ -483,7 +483,7 @@
       out.fillText(`letters ${letters.toLocaleString('en-US')}`,18,cssH-18);
     }
     let playing=false;
-    let seconds=4, last=0, resizeFrame=0, nextFrame=0, mobileFps=20, drawAverage=0, measuredFrames=0;
+    let seconds=4, last=0, resizeFrame=0, nextFrame=0, mobileFps=30, drawAverage=0, measuredFrames=0;
     let started=false;
     function draw() { ascii(renderScene(seconds)); }
     function resize() {
@@ -500,7 +500,7 @@
       }
       compact=matchMedia('(pointer: coarse)').matches || Math.min(width,height)<=600;
       SX=compact?2:3; SY=compact?3:5;
-      mobileFps=20; drawAverage=0; measuredFrames=0;
+      mobileFps=30; drawAverage=0; measuredFrames=0;
       const ratio=Math.min(window.devicePixelRatio||1,compact?1.25:2,(compact?1500:2560)/width,(compact?1400:1600)/height);
       art.width=Math.max(1,Math.round(width*ratio)); art.height=Math.max(1,Math.round(height*ratio));
       COLS=compact?Math.max(78,Math.min(150,Math.round(view.w/3.1))):Math.max(96,Math.min(400,Math.round(view.w/2.245)));
@@ -536,7 +536,10 @@
           if(compact) {
             const cost=performance.now()-before;
             drawAverage=measuredFrames?drawAverage*.8+cost*.2:cost;
-            if(++measuredFrames%10===0) mobileFps=clamp(Math.floor(1000/Math.max(50,drawAverage*1.6)),12,20);
+            if(++measuredFrames%10===0) {
+              const budget=drawAverage/0.7;
+              mobileFps=budget<=1000/30?30:budget<=1000/20?20:budget<=1000/15?15:12;
+            }
           }
         }
       }
