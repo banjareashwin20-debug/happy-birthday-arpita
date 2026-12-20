@@ -30,4 +30,4 @@ The animation adjusts its rendering load for smaller screens. Music starts after
 
 Birthday personalization by Ashwin Banjare. The supplied animation originally displayed the credit `diamondart.dev`. The optional song is “Golden Brown” by The Stranglers.
 
-No open-source license has been selected. Check with the relevant rights holders before reusing or redistributing the original animation or audio. See `LICENSE` for details.
+The web edition and audio have no open-source license. See `LICENSE` for details. The [Python edition](python/README.md) is available under the MIT License.
