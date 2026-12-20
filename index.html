@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Happy Birthday Arpita</title>
+  <style>
+  :root { color-scheme: dark; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  * { box-sizing: border-box; }
+  html, body, main, .stage { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+  body { height: 100vh; height: 100dvh; color: #f5e9ed; }
+  .stage { position: absolute; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; background: #000; }
+  header { position: absolute; top: 0; left: 0; right: 0; padding: 19px 24px 35px;
+    background: linear-gradient(#120c12b8, transparent); pointer-events: none; }
+  h1 { font-size: clamp(16px, 2.1vw, 26px); font-weight: 650; letter-spacing: -.035em; margin: 0; }
+  @media (max-width: 540px) { header { padding: 14px 14px 28px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="stage"><canvas id="art" width="826" height="1468" role="img" aria-label="Animated pink sakura bouquet with a glowing moon, lavender ribbon and falling petals"></canvas></div>
+    <header><h1>Happy Birthday Arpita</h1></header>
+  </main>
+  <script>
+  (() => {
+    'use strict';
+    const W = 413, H = 734, TAU = Math.PI * 2;
+    const SX = 3, SY = 5;
+    let COLS = 184, ROWS = 204, cw = W / COLS, ch = H / ROWS;
+    let view = { x: 0, y: 0, w: W, h: H, landscape: false };
+    const art = document.getElementById('art');
+    const out = art.getContext('2d', { alpha: false });
+    const scene = document.createElement('canvas');
+    scene.width = COLS * SX; scene.height = ROWS * SY;
+    const ctx = scene.getContext('2d', { willReadFrequently: true, alpha: false });
+    const ids = document.createElement('canvas');
+    ids.width = COLS; ids.height = ROWS;
+    const mask = ids.getContext('2d', { willReadFrequently: true, alpha: false });
+    const K = { none: 0, petal: 1, pollen: 2, stem: 3, leaf: 4, wrap: 5, ribbon: 6, moon: 7, spark: 8 };
+    const words = ['', 'sakurapetalbloompink', '*.:o', 'branchstem', 'leaf', '', 'ribbonbowtie', 'moonlight', '*+·'];
+    const flowers = [
+      [222,285,.92,.10,-.60,.34,-1],[138,290,.84,-.30,-.10,.34,-1],
+      [204,328,.88,.10,.10,.34,-1],[262,338,.92,.30,.35,.36,-1],
+      [292,380,.82,.70,.30,.46,-1],[150,384,.86,-.10,.60,.40,-1],
+      [200,252,.94,.15,-.55,.34,0],[120,318,.96,-.55,.10,.34,0],
+      [302,330,.86,.35,-.45,.38,0],[198,291,.92,.10,-.25,.30,0],
+      [141,352,.92,-.25,.45,.32,0],[158,243,.98,-.12,-.50,.34,0],
+      [119,271,1,-.60,-.30,.32,0],[322,322,.74,1.05,-.35,.60,0],
+      [237,257,1,.30,-.45,.28,0],[310,357,.86,.70,.15,.36,0],
+      [108,369,.94,-.65,.15,.40,0],[274,299,1,.50,-.20,.30,0],
+      [272,383,.94,.25,.65,.36,0],[170,350,.98,-.10,.20,.26,0],
+      [163,305,1,-.25,-.12,.24,0],[235,314,1.04,.12,0,.22,0],
+      [222,357,1,.08,.28,.24,0],[89,411,.90,-1,.25,.50,1],
+      [180,414,.96,.15,.80,.40,1],[127,412,.96,-.30,.40,.30,1]
+    ];
+    const leaves = [
+      [[104,300],[84,290],[54,291],5.4],[[104,298],[86,282],[67,285],4.4],
+      [[106,300],[84,304],[76,331],5],[[160,285],[150,268],[133,264],5],
+      [[258,290],[268,272],[262,250],5.4],[[178,275],[166,268],[160,255],4],
+      [[292,318],[302,304],[318,301],4.2],[[206,396],[196,380],[203,360],6],
+      [[250,400],[246,372],[256,340],6]
+    ];
+    const stems = [
+      [[262,515],[279,590],[281,679],2.6],[[264,515],[286,566],[312,629],2.2],
+      [[267,515],[282,560],[300,611],1.9],[[261,515],[272,565],[290,640],1.8],
+      [[268,515],[276,540],[292,588],1.6]
+    ];
+    const wrapRims = {
+      back: [[141,434],[186,404],[236,392],[284,378],[311,392]],
+      front: [[135,438],[176,436],[222,402],[268,407],[312,391]],
+      skirt: [[262,566],[272,580],[281,573],[290,584],[297,572]]
+    };
+    const tails = [
+      [[0,2],[-12,18],[-30,34],[-27,58],[-37,84]],
+      [[0,3],[-5,26],[3,52],[-4,78],[2,103]],
+      [[2,2],[20,14],[42,24],[45,46],[59,78]]
+    ];
+    const petalRoutes = [
+      [[436,190],[386,300],[384,440],[322,560],[236,668],[170,790]],
+      [[92,408],[64,470],[46,560],[34,630],[2,700],[-40,760]],
+      [[318,322],[352,319],[372,380],[366,470],[396,560],[440,640]]
+    ];
+    const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x));
+    const smooth = (a,b,x) => { const t=clamp((x-a)/(b-a)); return t*t*(3-2*t); };
+    const mix = (a,b,t) => a+(b-a)*t;
+    const fract = x => x-Math.floor(x);
+    function random(n) { return fract(Math.sin(n*127.1+311.7)*43758.5453123); }
+    function gaussian(n) { return Math.sqrt(-2*Math.log(Math.max(.00001,random(n))))*Math.cos(TAU*random(n+19.19)); }
+    function transform(fn) { ctx.save(); mask.save(); fn(); mask.restore(); ctx.restore(); }
+    function translate(x,y) { ctx.translate(x,y); mask.translate(x,y); }
+    function rotate(a) { ctx.rotate(a); mask.rotate(a); }
+    function scale(x,y=x) { ctx.scale(x,y); mask.scale(x,y); }
+    function fill(path, style, kind, alpha=1) {
+      if (alpha <= .005) return;
+      ctx.globalAlpha = alpha; ctx.fillStyle = style; ctx.fill(path); ctx.globalAlpha = 1;
+      if (kind) { mask.fillStyle = `rgb(${kind*28},0,0)`; mask.fill(path); }
+    }
+    function stroke(path, style, width, kind, alpha=1) {
+      if (alpha <= .005) return;
+      ctx.globalAlpha=alpha; ctx.strokeStyle=style; ctx.lineWidth=width; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke(path); ctx.globalAlpha=1;
+      if (kind) { mask.strokeStyle=`rgb(${kind*28},0,0)`; mask.lineWidth=width; mask.lineCap='round'; mask.lineJoin='round'; mask.stroke(path); }
+    }
+    function circle(x,y,r) { const p=new Path2D(); p.arc(x,y,Math.max(.01,r),0,TAU); return p; }
+    function line(a,b,c) { const p=new Path2D(); p.moveTo(...a); if(c) p.quadraticCurveTo(...b,...c); else p.lineTo(...b); return p; }
+    function gradient(x1,y1,x2,y2,stops) {
+      const g=ctx.createLinearGradient(x1,y1,x2,y2); for(const [s,c] of stops) g.addColorStop(s,c); return g;
+    }
+    function bez(a,b,c,t) { const u=1-t; return [u*u*a[0]+2*u*t*b[0]+t*t*c[0],u*u*a[1]+2*u*t*b[1]+t*t*c[1]]; }
+    function spline(points,t) {
+      const n=points.length-1, z=clamp(t)*n, i=Math.min(n-1,Math.floor(z)), f=z-i;
+      const a=points[Math.max(0,i-1)], b=points[i], c=points[i+1], d=points[Math.min(n,i+2)];
+      return [0,1].map(k => .5*((2*b[k])+(-a[k]+c[k])*f+(2*a[k]-5*b[k]+4*c[k]-d[k])*f*f+(-a[k]+3*b[k]-3*c[k]+d[k])*f*f*f));
+    }
+    function poly(points,close=false) {
+      const p=new Path2D(); if(!points.length) return p; p.moveTo(...points[0]);
+      for(let i=1;i<points.length;i++) p.lineTo(...points[i]); if(close) p.closePath(); return p;
+    }
+    function hash2(x,y) { return fract(Math.sin(x*127.1+y*311.7+19.3)*43758.5453); }
+    function noise(x,y) {
+      const ix=Math.floor(x), iy=Math.floor(y), fx=smooth(0,1,x-ix), fy=smooth(0,1,y-iy);
+      return mix(mix(hash2(ix,iy),hash2(ix+1,iy),fx),mix(hash2(ix,iy+1),hash2(ix+1,iy+1),fx),fy);
+    }
+    function makeMoon() {
+      const c=document.createElement('canvas'); c.width=c.height=300;
+      const m=c.getContext('2d'), im=m.createImageData(300,300), px=im.data;
+      const craters=Array.from({length:32},(_,i)=>[random(i+90)*1.8-.9,random(i+161)*1.8-.9,.025+random(i+230)**2*.15]);
+      for(let y=0;y<300;y++) for(let x=0;x<300;x++) {
+        const u=(x-149.5)/148, v=(y-149.5)/148, r=Math.hypot(u,v), q=4*(y*300+x);
+        if(r>1) continue;
+        const depth=Math.sqrt(1-r*r), a=u/(.55+.45*depth), b=v/(.55+.45*depth);
+        let sea=0, amp=.52, freq=2.4;
+        for(let j=0;j<5;j++) { sea+=amp*noise(a*freq+7*j,b*freq-4*j); amp*=.53; freq*=2.05; }
+        for(const [cx,cy,rad] of craters) {
+          const d=Math.hypot(u-cx,v-cy)/rad;
+          if(d<1.4) sea+=.13*Math.exp(-(((d-1)/.17)**2))-.08*Math.exp(-((d/.7)**2));
+        }
+        const dark=smooth(.38,.84,sea), shade=(.73+.27*depth)*(1-.19*(u+v));
+        const rim=.15*Math.exp(-(((1-r)/.025)**2))*clamp(-(u+v));
+        px[q]=clamp((mix(255,158,dark*.80)*shade+255*rim)/255)*255;
+        px[q+1]=clamp((mix(212,104,dark*.80)*shade+212*rim)/255)*255;
+        px[q+2]=clamp((mix(198,124,dark*.80)*shade+198*rim)/255)*255;
+        px[q+3]=255*clamp((1-r)*148);
+      }
+      m.putImageData(im,0,0); return c;
+    }
+    const moon = makeMoon();
+    const dust=Array.from({length:220},(_,i)=>({
+      x: i<120 ? 210+gaussian(i+300)*105 : random(i+510)*W,
+      y: i<120 ? 395+gaussian(i+700)*155 : random(i+830)*H,
+      dx: (random(i+920)-.4)*14, dy: -8-random(i+1030)*26,
+      phase:random(i+1150), rate:1+Math.floor(random(i+1270)*3), life:1+Math.floor(random(i+1400)*2),
+      size:.45+random(i+1520)**3.5*1.25
+    }));
+    let wideDust=[];
+    const sparkles=Array.from({length:65},(_,i)=>{
+      const f=6+i%(flowers.length-6), a=random(i+1800)*TAU, r=15+random(i+1900)**1.4*65;
+      return {f, dx:Math.cos(a)*r, dy:Math.sin(a)*r, phase:random(i+2000), rate:3+Math.floor(random(i+2100)*4), reach:6+random(i+2200)**1.8*11};
+    });
+    const storm=Array.from({length:50},(_,i)=>({
+      start:-.13+random(i+2300)*.47, life:2.4+random(i+2400)*1.8,
+      top:30+random(i+2500)*560, drop:20+random(i+2600)*150,
+      curl:8+random(i+2700)*26, size:8.5+random(i+2800)**2*18,
+      phase:random(i+2900)*TAU, front:random(i+3000)>.35
+    }));
+    const petalPath = new Path2D();
+    petalPath.moveTo(0,0);
+    petalPath.bezierCurveTo(.24,-.08,.57,-.51,.84,-.40);
+    petalPath.bezierCurveTo(1.03,-.31,1.06,-.12,.95,0);
+    petalPath.bezierCurveTo(1.06,.12,1.03,.31,.84,.40);
+    petalPath.bezierCurveTo(.57,.51,.24,.08,0,0); petalPath.closePath();
+    function drawPetal(factor=1, shade=0, detailed=true) {
+      const lit=gradient(.04,-.25,.97,.24,[[0,'#773441'],[.25,'#aa596b'],[.60,'#d89ca5'],[.88,'#f4c5c0'],[1,'#fbd8ca']]);
+      fill(petalPath,lit,K.petal);
+      if(detailed) {
+        for(let k=-3;k<=3;k++) {
+          const v=k/3;
+          const p=new Path2D(); p.moveTo(.12,0); p.bezierCurveTo(.37,v*.02,.64,v*.29,.88-Math.abs(v)*.08,v*.32);
+          stroke(p,'#91485d',.012,0,.38);
+        }
+        const edge=new Path2D(); edge.moveTo(.61,-.34); edge.bezierCurveTo(.75,-.46,.90,-.43,.97,-.24);
+        stroke(edge,'#ffe1ca',.024,0,.65);
+        const ridge=new Path2D(); ridge.moveTo(.12,0); ridge.quadraticCurveTo(.45,-.05,.76,-.12);
+        stroke(ridge,'#f7b6b1',.018,0,.35);
+      }
+      if(shade>0) fill(petalPath,'#4e263b',0,shade);
+    }
+    function drawFlower(spec,i,x,y,opened,phase,gust) {
+      const [,,size,tx,ty,,layer]=spec;
+      const bloom=1-(1-opened)**2.2, rad=30*size*(.22+.78*bloom);
+      const own=phase-.012*spec[0]+.9*Math.sin(2.3*i);
+      const angle=3*Math.PI/180*(Math.sin(own+.5)+.9*gust*Math.sin(8*phase+2.3*i));
+      transform(()=>{
+        translate(x,y); rotate(angle+random(i+3100)*TAU);
+        scale(rad*(.86+ .12*random(i+3120)),rad*(.82+.13*random(i+3140)));
+        const dark=layer<0 ? .30 : .025;
+        for(let j=0;j<5;j++) transform(()=>{
+          rotate(TAU*j/5+(random(i*9+j+3200)-.5)*.09 - .8*(1-bloom));
+          scale(.96+.07*random(i*11+j+3250),.48+.52*bloom);
+          drawPetal(1,dark + .03*random(i*7+j+3300));
+        });
+        if(bloom>.3) {
+          fill(circle(0,0,.15),'#843b4b',K.pollen);
+          for(let j=0;j<18;j++) {
+            const a=TAU*(j+random(i*30+j+3400)*.45)/18, r=.19+.19*random(i*30+j+3500);
+            const tip=[Math.cos(a)*r,Math.sin(a)*r];
+            stroke(line([0,0],[tip[0]*.48,tip[1]*.48],tip),'#d98b79',.015,K.pollen,.85);
+            fill(circle(tip[0],tip[1],.026),'#f1aa89',K.pollen);
+          }
+        }
+      });
+    }
+    function ribbon(points,width,kind,progress,phase=0,gust=0,base=[0,0],fork=false) {
+      if(progress<=0) return;
+      const pathAt=t=>{ const p=spline(points,t); return [base[0]+p[0]+(fork?Math.pow(Math.max(0,p[1])/100,1.4)*(5*Math.sin(phase-2.4*t)+gust*14):0),base[1]+p[1]]; };
+      const edge=(t,v)=>{
+        const p=pathAt(t), a=pathAt(clamp(t-.003)), b=pathAt(clamp(t+.003));
+        const d=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+        const w=width*(fork ? .72+.28*Math.cos(TAU*1.15*t+.6) : .38+.62*Math.sin(Math.PI*t)**.6);
+        return [p[0]-(b[1]-a[1])/d*w*v,p[1]+(b[0]-a[0])/d*w*v];
+      };
+      const end=clamp(progress), pts=[];
+      for(let i=0;i<=45;i++) pts.push(edge(end*i/45,-1));
+      for(let i=45;i>=0;i--) pts.push(edge(end*i/45,1));
+      const p=poly(pts,true), a=pathAt(0), b=pathAt(end);
+      fill(p,gradient(a[0]-width,a[1]-width,b[0]+width,b[1]+width,[[0,'#372649'],[.25,'#604674'],[.49,'#9a7ab9'],[.68,'#523963'],[1,'#9877ae']]),kind);
+      for(let v=-.9;v<=.91;v+=.22) {
+        const q=[]; for(let i=0;i<=36;i++) q.push(edge(end*i/36,v));
+        stroke(poly(q),Math.abs(v)>.75?'#d9b9ec':'#b093d0',Math.abs(v)>.75?.52:.23,0,Math.abs(v)>.75?.72:.42);
+      }
+      if(fork && end>.99) {
+        const p2=edge(1,0), p3=pathAt(.93);
+        stroke(line(p2,p3),'#332239',.65,0,.7);
+      }
+    }
+    function drawWrap(type,amount,wind) {
+      if(amount<=0) return;
+      const rim=wrapRims[type], skirt=type==='skirt';
+      const neck=skirt?[[257,515],[274,515]]:[[255,517],[275,517]];
+      const control=skirt?[[258,535],[284,535]]:type==='back'?[[208,490],[301,474]]:[[203,500],[300,478]];
+      const at=(a,t)=>{
+        const start=[mix(neck[0][0],neck[1][0],a),mix(neck[0][1],neck[1][1],a)];
+        const mid=[mix(control[0][0],control[1][0],a),mix(control[0][1],control[1][1],a)];
+        const end=spline(rim,a); end[1]+=2.2*Math.sin(TAU*2.6*a+.7)*Math.sin(Math.PI*a);
+        const p=bez(start,mid,end,t); p[0]+=wind*Math.max(0,(516-p[1])/290)**1.6; return p;
+      };
+      const tmax=clamp(amount), pts=[];
+      for(let i=0;i<=20;i++) pts.push(at(0,tmax*i/20));
+      for(let i=1;i<=60;i++) pts.push(at(i/60,tmax));
+      for(let i=20;i>=0;i--) pts.push(at(1,tmax*i/20));
+      const p=poly(pts,true), back=type==='back';
+      const g=gradient(155,414,299,522,back?[[0,'#887482'],[.48,'#c0abb9'],[1,'#786574']]:[[0,'#e5d1d7'],[.22,'#aa929f'],[.47,'#e6d1dc'],[.68,'#c4afbc'],[.85,'#f2dce2'],[1,'#a38a9d']]);
+      fill(p,g,K.wrap,back?.85:.91);
+      for(let i=0;i<=60;i++) {
+        const a=i/60, q=[];
+        for(let j=0;j<=22;j++) q.push(at(a,tmax*j/22));
+        const bright=(.5+.5*Math.sin(a*TAU*8+Math.sin(a*TAU*2)*1.3));
+        stroke(poly(q),bright>.64?'#fff0ed':'#816a7b',bright>.64?.72:.34,0,bright>.64?.64:.48);
+        if(i%3===0) stroke(poly(q),'#f4dae0',.24,0,.34);
+      }
+      const edge=[]; for(let i=0;i<=65;i++) edge.push(at(i/65,tmax));
+      stroke(poly(edge),'#fff1e9',1.0,0,.85);
+      for(let i=0;i<4;i++) {
+        const q=[]; for(let j=0;j<=30;j++) { const a=.08+j/30*.83, t=.58+i*.10+.035*Math.sin(a*7+i); if(t<=tmax) q.push(at(a,t)); }
+        stroke(poly(q),'#f6e2e4',.48,0,.4);
+      }
+    }
+    function drawLeaf(spec,i,amount,wind,phase) {
+      if(amount<=0) return;
+      const [a,b,c,w]=spec;
+      transform(()=>{
+        const origin=leanPoint(a,wind); translate(...origin); rotate(.06*Math.sin(phase+1.7*i)); scale(amount);
+        const bb=[b[0]-a[0],b[1]-a[1]], cc=[c[0]-a[0],c[1]-a[1]], len=Math.hypot(...cc)||1, n=[-cc[1]/len,cc[0]/len];
+        const p=new Path2D(); p.moveTo(0,0); p.quadraticCurveTo(bb[0]+n[0]*w*2,bb[1]+n[1]*w*2,...cc);
+        p.quadraticCurveTo(bb[0]-n[0]*w*2,bb[1]-n[1]*w*2,0,0); p.closePath();
+        fill(p,gradient(0,0,cc[0],cc[1],[[0,'#5d473d'],[.48,'#a77e64'],[1,'#c19a76']]),K.leaf);
+        stroke(line([0,0],bb,cc),'#d7a888',.65,0,.75);
+        for(let j=2;j<8;j++) {
+          const t=j/9, q=bez([0,0],bb,cc,t), e=bez([0,0],bb,cc,clamp(t+.13));
+          for(const s of [-1,1]) stroke(line(q,[e[0]+n[0]*w*s*.48,e[1]+n[1]*w*s*.48]),'#dbac87',.34,0,.48);
+        }
+      });
+    }
+    function leanPoint(p,wind) { return [p[0]+wind*Math.sign(516-p[1])*Math.abs((516-p[1])/290)**1.6,p[1]]; }
+    function drawStem(a,b,c,width,amount,wind,index) {
+      if(amount<=0) return;
+      const p=[]; for(let j=0;j<=45;j++) p.push(leanPoint(bez(a,b,c,amount*j/45),wind));
+      const path=poly(p);
+      stroke(path,'#62423a',width*2,K.stem);
+      stroke(path,'#a87865',width*.66,0,.65);
+      if(index%3===0) stroke(path,'#d5a28a',width*.19,0,.42);
+    }
+    function glowStar(x,y,r,light) {
+      if(light<.035) return;
+      transform(()=>{
+        translate(x,y); const p=new Path2D();
+        p.moveTo(0,-r); p.quadraticCurveTo(r*.08,-r*.08,r*.75,0);
+        p.quadraticCurveTo(r*.08,r*.08,0,r); p.quadraticCurveTo(-r*.08,r*.08,-r*.75,0);
+        p.quadraticCurveTo(-r*.08,-r*.08,0,-r); p.closePath();
+        fill(p,'#fff0e8',K.spark,clamp(light));
+        fill(circle(0,0,Math.max(.6,r*.09)),'#fff8ec',K.spark,clamp(light));
+      });
+    }
+    function drawFalling(x,y,size,angle,tilt,alpha) {
+      if(alpha<=.01) return;
+      transform(()=>{
+        translate(x,y); rotate(angle); scale(size,size*(.18+.66*Math.abs(tilt)));
+        translate(-.49,0); drawPetal(1,.07,false);
+      });
+    }
+    function renderScene(seconds) {
+      const turn=fract((seconds-4)/11), phase=TAU*turn;
+      const gust=seconds>=4 ? smooth(0,.13,turn)*(1-smooth(.32,.62,turn)) : 0;
+      const wind=5.5*(Math.sin(phase)+.30*Math.sin(2*phase+.8))+10*(gust+gust*.16*Math.sin(9*phase));
+      const glow=smooth(0,1.5,seconds), breath=1+.14*Math.sin(phase);
+      ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,scene.width,scene.height);
+      mask.setTransform(1,0,0,1,0,0); mask.fillStyle='#000'; mask.fillRect(0,0,ids.width,ids.height);
+      const sx=scene.width/view.w, sy=scene.height/view.h, mx=COLS/view.w, my=ROWS/view.h;
+      ctx.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy);
+      mask.setTransform(mx,0,0,my,-view.x*mx,-view.y*my);
+      const moonX=view.landscape?40:140, moonR=view.landscape?132:92;
+      const moonY=(view.landscape?278:262)+16*(1-glow);
+      const halo=ctx.createRadialGradient(moonX,moonY,moonR*.80,moonX,moonY,moonR*1.54);
+      halo.addColorStop(0,`rgba(226,150,160,${.20*glow*breath})`); halo.addColorStop(.5,`rgba(226,150,160,${.09*glow*breath})`); halo.addColorStop(1,'rgba(226,150,160,0)');
+      ctx.fillStyle=halo; ctx.fillRect(view.x,view.y,view.w,view.h);
+      if(glow>0) {
+        ctx.globalAlpha=glow; ctx.drawImage(moon,moonX-moonR*93/92,moonY-moonR*93/92,moonR*186/92,moonR*186/92); ctx.globalAlpha=1;
+        mask.fillStyle=`rgb(${K.moon*28},0,0)`; mask.fill(circle(moonX,moonY,moonR));
+      }
+      for(const d of view.landscape?dust.concat(wideDust):dust) {
+        const age=fract(turn*d.life+d.phase), light=Math.sin(Math.PI*age)**1.5*(.55+.45*Math.sin(TAU*(d.rate*turn+d.phase))**2);
+        if(light<.08) continue;
+        const x=d.x+d.dx*(age-.5), y=d.y+d.dy*(age-.5);
+        fill(circle(x,y,d.size*.52),'#ffd2df',K.spark,light*.76);
+      }
+      const arrived=smooth(1.4,2.4,seconds);
+      function routePetals(behind) {
+        for(let i=0;i<5;i++) {
+          const route=i<2?0:i<4?1:2, part=i<2?i:i<4?i-2:0, loops=route===2?1:2;
+          const age=fract([.335,.28,.16][route]+(turn+part)/loops);
+          if((age<[0,.12,.25][route])!==behind) continue;
+          const p=spline(petalRoutes[route],age), wave=TAU*random(i+3200);
+          const a=arrived*smooth(0,.06,age)*(1-smooth(.94,1,age));
+          drawFalling(p[0]+(view.landscape?65:0)+5*Math.sin(TAU*2*age+wave),p[1]+3*Math.sin(TAU*3*age+wave),[27,21,20][route]*(.82+.42*age),wave+TAU*2*age,Math.cos(TAU*3*age+wave),a);
+        }
+      }
+      function stormPetals(front) {
+        if(seconds<4-.13*11) return;
+        for(const s of storm) {
+          const age=fract(turn-s.start)*11/s.life;
+          if(age>=1 || s.front!==front) continue;
+          const x=view.landscape ? view.x-25+(view.w+50)*age : W/2-251+502*age;
+          const baseY=s.top+s.drop*age**1.5+s.curl*Math.sin(TAU*1.2*age+s.phase);
+          const y=view.landscape ? view.y+(baseY/H)*view.h : baseY;
+          drawFalling(x,y,s.size,s.phase+TAU*2*age,Math.cos(s.phase+TAU*3*age),smooth(0,.08,age)*(1-smooth(.90,1,age))*.78);
+        }
+      }
+      routePetals(true); stormPetals(false);
+      let bloomSum=0;
+      transform(()=>{
+      if(view.landscape) translate(65,0);
+      const wrap=smooth(1.2,2.5,seconds), lower=smooth(.1,1.1,seconds), branch=smooth(.8,2.1,seconds);
+      drawWrap('back',wrap,wind);
+      stems.forEach(([a,b,c,w],i)=>drawStem(a,b,c,w,lower,wind,i));
+      flowers.forEach((f,i)=>{
+        const a=[259+12*fract(i*.618),516], b=[236+.22*(f[0]-205)+7*Math.sin(i*2.4),428+.12*(f[1]-335)];
+        drawStem(a,b,f.slice(0,2),1.18,branch,wind,i);
+      });
+      leaves.forEach((l,i)=>drawLeaf(l,i,smooth(2,2.8,seconds),wind,phase));
+      const distances=flowers.map(f=>Math.hypot(f[0]-265,f[1]-516));
+      const min=Math.min(...distances), max=Math.max(...distances), places=[];
+      function flowerLayer(layer) {
+        flowers.forEach((f,i)=>{
+          const own=phase-.012*f[0]+.9*Math.sin(2.3*i), shake=gust*Math.sin(8*phase+2.3*i);
+          const pos=leanPoint(f,wind); const x=pos[0]+1.1*(Math.sin(own)+.8*shake), y=f[1]+.77*Math.sin(own+1.4);
+          places[i]=[x,y];
+          const start=1.4+1.3*(distances[i]-min)/(max-min), opened=clamp((seconds-start)/1.2);
+          if(layer===-1) bloomSum+=opened;
+          if(f[6]===layer && opened>0) drawFlower(f,i,x,y,opened,phase,gust);
+        });
+      }
+      flowerLayer(-1); flowerLayer(0); drawWrap('front',wrap,wind); flowerLayer(1); drawWrap('skirt',wrap,wind);
+      const tailP=smooth(2.8,3.7,seconds);
+      tails.forEach((t,i)=>ribbon(t,[5.4,5,5.2][i],K.ribbon,tailP,phase+i*1.5,gust,[265,516],true));
+      const bow=smooth(2.5,3.3,seconds);
+      if(bow>0) transform(()=>{
+        translate(265,516); rotate(.02*Math.sin(phase+.6));
+        ribbon([[0,0],[14,-11],[34,-11],[50,-3],[43,7],[22,5],[0,2]],7,K.ribbon,bow);
+        ribbon([[0,0],[-14,-8],[-32,3],[-43,19],[-33,25],[-16,13],[0,3]],6.6,K.ribbon,bow);
+        fill(circle(0,1,5.5),gradient(-5,-5,5,7,[[0,'#a98ac9'],[.5,'#604775'],[1,'#3c2a54']]),K.ribbon);
+      });
+      for(const s of sparkles) {
+        const light=(.5+.5*Math.cos(TAU*(s.rate*turn+s.phase)))**7*smooth(1.9,3.6,seconds);
+        if(places[s.f]) glowStar(places[s.f][0]+s.dx,places[s.f][1]+s.dy,s.reach,light);
+      }
+      });
+      routePetals(false); stormPetals(true);
+      return {bloom:bloomSum/flowers.length,gust};
+    }
+    function ascii(meta) {
+      const pixels=ctx.getImageData(0,0,scene.width,scene.height).data;
+      const kinds=mask.getImageData(0,0,COLS,ROWS).data;
+      const ow=art.width, oh=art.height;
+      out.setTransform(1,0,0,1,0,0); out.fillStyle='#000'; out.fillRect(0,0,ow,oh);
+      const ox=ow/view.w, oy=oh/view.h;
+      out.setTransform(ox,0,0,oy,-view.x*ox,-view.y*oy);
+      out.globalAlpha=.29; out.filter='blur(9px)'; out.drawImage(scene,view.x,view.y,view.w,view.h); out.filter='none'; out.globalAlpha=.12; out.drawImage(scene,view.x,view.y,view.w,view.h); out.globalAlpha=1;
+      out.font=`bold ${ch*.97}px Consolas, 'Courier New', monospace`; out.textAlign='center'; out.textBaseline='middle';
+      let letters=0;
+      const edgeChars=['|','/','-','\\'];
+      for(let row=0;row<ROWS;row++) for(let col=0;col<COLS;col++) {
+        const ci=(row*COLS+col)*4, kind=clamp(Math.round(kinds[ci]/28),0,8);
+        let r=0,g=0,b=0,peak=0,low=255,dx=0,dy=0,wr=0,wg=0,wb=0,weight=0;
+        for(let yy=0;yy<SY;yy++) for(let xx=0;xx<SX;xx++) {
+          const p=(((row*SY+yy)*scene.width)+(col*SX+xx))*4;
+          const pr=pixels[p], pg=pixels[p+1], pb=pixels[p+2], l=.30*pr+.59*pg+.11*pb;
+          r+=pr; g+=pg; b+=pb; peak=Math.max(peak,l); low=Math.min(low,l);
+          dx+=l*(xx-1); dy+=l*(yy-2);
+          const w=l*l; wr+=pr*w; wg+=pg*w; wb+=pb*w; weight+=w;
+        }
+        const count=SX*SY; r/=count; g/=count; b/=count;
+        if(Math.max(r,g,b)<9) continue;
+        let word=words[kind]||' .|/\\';
+        let glyph=word[(col+5*row)%word.length];
+        if(kind===K.wrap) { const x=view.x+(col+.5)*cw-265-(view.landscape?65:0), y=view.y+(row+.5)*ch-522; const slope=x/(Math.abs(y)<1?1:y); glyph=slope>.35?'\\':slope<-.35?'/':'|'; }
+        if(peak-low>Math.max(35,.34*peak) && kind!==K.spark) {
+          const angle=Math.atan2(dy*SX,dx*SY), idx=Math.round(angle/(Math.PI/4))&3;
+          glyph=edgeChars[(idx+1)&3];
+        }
+        if(!kind && peak<38) glyph='·';
+        if(weight>0) { r=mix(r,wr/weight,.48); g=mix(g,wg/weight,.48); b=mix(b,wb/weight,.48); }
+        const gain=1.24, red=Math.min(255,Math.round(r*gain)), green=Math.min(255,Math.round(g*gain)), blue=Math.min(255,Math.round(b*gain));
+        out.fillStyle=`rgb(${red},${green},${blue})`;
+        out.fillText(glyph,view.x+(col+.5)*cw,view.y+(row+.52)*ch); letters++;
+      }
+      const dpr=ow/Math.max(1,art.clientWidth), cssH=oh/dpr;
+      out.setTransform(dpr,0,0,dpr,0,0); out.textAlign='left'; out.textBaseline='alphabetic';
+      out.font='12px Consolas, "Courier New", monospace'; out.fillStyle='#e1dce2';
+      out.fillText('By Ashwin Banjare',18,cssH-46);
+      out.font='10px Consolas, "Courier New", monospace'; out.fillStyle='#987f8b';
+      out.fillText(`bloom ${Math.round(meta.bloom*100)}%   wind ${Math.round(meta.gust*100)}%`,18,cssH-31);
+      out.fillText(`letters ${letters.toLocaleString('en-US')}`,18,cssH-18);
+    }
+    let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let seconds=playing?0:4, last=0, resizeFrame=0;
+    function draw() { ascii(renderScene(seconds)); }
+    function resize() {
+      const width=Math.max(1,art.clientWidth), height=Math.max(1,art.clientHeight), aspect=width/height;
+      if(aspect>=1.10) {
+        const h=570, w=h*aspect;
+        view={x:160-w/2,y:135,w,h,landscape:true};
+      } else if(aspect>=W/H) {
+        const w=H*aspect;
+        view={x:(W-w)/2,y:0,w,h:H,landscape:false};
+      } else {
+        const h=W/aspect;
+        view={x:0,y:(H-h)/2,w:W,h,landscape:false};
+      }
+      const ratio=Math.min(window.devicePixelRatio||1,2,2560/width,1600/height);
+      art.width=Math.max(1,Math.round(width*ratio)); art.height=Math.max(1,Math.round(height*ratio));
+      COLS=Math.max(96,Math.min(400,Math.round(view.w/2.245)));
+      ROWS=Math.max(48,Math.min(340,Math.round(COLS*.624/aspect)));
+      cw=view.w/COLS; ch=view.h/ROWS;
+      scene.width=COLS*SX; scene.height=ROWS*SY; ids.width=COLS; ids.height=ROWS;
+      wideDust=Array.from({length:450},(_,i)=>({
+        x:view.x+random(i+4100)*view.w, y:view.y+random(i+4700)*view.h,
+        dx:(random(i+5300)-.4)*14, dy:-8-random(i+5900)*26,
+        phase:random(i+6500), rate:1+Math.floor(random(i+7100)*3), life:1+Math.floor(random(i+7700)*2),
+        size:.45+random(i+8300)**3.5*1.25
+      }));
+      draw();
+    }
+    function scheduleResize() {
+      cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(resize);
+    }
+    function frame(now) {
+      if(!last) last=now;
+      if(playing && now-last>=1000/24) {
+        seconds+=Math.min((now-last)/1000,.15); last=now;
+        if(seconds>=15) seconds=4+(seconds-15)%11;
+        draw();
+      } else if(!playing) last=now;
+      requestAnimationFrame(frame);
+    }
+    async function toggleFullscreen() {
+      try {
+        if(document.fullscreenElement || document.webkitFullscreenElement) {
+          const exit=document.exitFullscreen||document.webkitExitFullscreen; if(exit) await exit.call(document);
+        } else {
+          const enter=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+          if(enter) await enter.call(document.documentElement);
+        }
+      } catch(e) { /* Fullscreen may be unavailable in this browser. */ }
+    }
+    art.addEventListener('dblclick',toggleFullscreen);
+    document.addEventListener('keydown',e=>{
+      if(e.key.toLowerCase()==='f') { e.preventDefault(); toggleFullscreen(); }
+      if(e.code==='Space') { e.preventDefault(); playing=!playing; last=0; }
+      if(e.key.toLowerCase()==='r') { seconds=0; playing=true; last=0; draw(); }
+    });
+    window.addEventListener('resize',scheduleResize);
+    document.addEventListener('fullscreenchange',scheduleResize);
+    document.addEventListener('webkitfullscreenchange',scheduleResize);
+    resize(); requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
