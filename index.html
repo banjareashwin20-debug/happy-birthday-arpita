@@ -41,6 +41,26 @@
     border-radius: 999px; padding: 8px 12px; background: #231a27dd; color: #f5e9ed; font-size: 13px; }
   button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   @media (max-width: 540px) { .sound-toggle { top: 8px; right: 8px; padding: 7px 9px; } }
+  .mobile-exit, .mobile-thanks, .mobile-rotate-hint, .mobile-intro-hint { display: none; }
+  .phone-mode .mobile-intro-hint { display: block; font-size: 13px; color: #d9b6c7; }
+  .phone-mode header { padding: max(12px, env(safe-area-inset-top, 0px)) 16px 28px; right: 76px; }
+  .phone-mode .sound-toggle { top: auto; bottom: max(10px, env(safe-area-inset-bottom, 0px)); right: 10px; }
+  .phone-mode .mobile-exit:not([hidden]) { display: block; position: fixed; z-index: 4;
+    top: max(10px, env(safe-area-inset-top, 0px)); right: 10px; padding: 8px 15px;
+    border: 1px solid #eaa6be88; border-radius: 999px; background: #231a27e8; color: #f5e9ed; }
+  .phone-mode .mobile-thanks:not([hidden]) { display: grid; place-items: center; position: fixed;
+    inset: 0; z-index: 6; padding: 20px; background: #100914bb; backdrop-filter: blur(5px); }
+  .phone-mode .mobile-thanks .celebration-card { max-width: min(90vw, 390px); }
+  @media (orientation: portrait) {
+    .phone-mode .stage { top: 50%; bottom: auto; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%); }
+    .phone-mode header { top: calc(50% - 28.125vw); padding: 6px 10px 16px; }
+    .phone-mode h1 { font-size: clamp(14px, 4vw, 22px); }
+    .phone-mode .mobile-exit:not([hidden]) { top: calc(50% - 28.125vw + 6px); right: 8px; padding: 5px 11px; }
+    .phone-mode .sound-toggle { bottom: calc(50% - 28.125vw + 6px); right: 8px; padding: 5px 8px; }
+    .phone-mode .mobile-rotate-hint:not([hidden]) { display: block; position: fixed; bottom: max(12px, env(safe-area-inset-bottom, 0px));
+      left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 90vw;
+      text-align: center; color: #d9b6c7; font-size: 13px; }
+  }
   </style>
 </head>
 <body>
@@ -51,6 +71,7 @@
       <div class="celebration-card">
         <h2 id="celebration-title">Happy Birthday Arpita Didi 🎀</h2>
         <p>A moonlit sakura bouquet for Arpita, by Ashwin Banjare.</p>
+        <p class="mobile-intro-hint">Turn your phone sideways for the landscape view.</p>
         <button type="button" id="celebrate" class="celebrate-button">Tap to Celebrate 🎂</button>
         <button type="button" id="silent" class="silent-button">Continue without music</button>
         <p id="music-status" class="status" role="status" aria-live="polite"></p>
@@ -58,10 +79,21 @@
     </section>
     <audio id="birthday-audio" src="birthday-song-1222.m4a" preload="auto" loop></audio>
     <button type="button" id="sound-toggle" class="sound-toggle" aria-pressed="false" hidden>Music off</button>
+    <button type="button" id="mobile-exit" class="mobile-exit" aria-label="Exit celebration" hidden>Exit</button>
+    <p id="mobile-rotate-hint" class="mobile-rotate-hint" hidden>Rotate your phone for a larger view.</p>
+    <section id="mobile-thanks" class="mobile-thanks" role="dialog" aria-modal="true" aria-labelledby="mobile-thanks-title" hidden>
+      <div class="celebration-card">
+        <h2 id="mobile-thanks-title">Thank you! 🎀</h2>
+        <p>Thanks for celebrating with Arpita Didi.</p>
+        <button type="button" id="mobile-welcome" class="celebrate-button">Welcome</button>
+      </div>
+    </section>
   </main>
   <script>
   (() => {
     'use strict';
+    const phone = Boolean(navigator.userAgentData?.mobile || /iPhone|iPod|Windows Phone|Android.+Mobile/i.test(navigator.userAgent));
+    document.documentElement.classList.toggle('phone-mode', phone);
     const W = 413, H = 734, TAU = Math.PI * 2;
     let compact=false, SX=3, SY=5;
     let COLS = 184, ROWS = 204, cw = W / COLS, ch = H / ROWS;
@@ -555,7 +587,7 @@
         }
       } catch(e) { /* Fullscreen may be unavailable in this browser. */ }
     }
-    art.addEventListener('dblclick',toggleFullscreen);
+    if(!phone) art.addEventListener('dblclick',toggleFullscreen);
     document.addEventListener('keydown',e=>{
       if(!started || e.target.closest('button, a, input, textarea, select')) return;
       if(e.key.toLowerCase()==='f') { e.preventDefault(); toggleFullscreen(); }
@@ -572,6 +604,68 @@
     const audio=document.getElementById('birthday-audio');
     const sound=document.getElementById('sound-toggle');
     const status=document.getElementById('music-status');
+    const mobileExit=document.getElementById('mobile-exit');
+    const mobileHint=document.getElementById('mobile-rotate-hint');
+    const mobileThanks=document.getElementById('mobile-thanks');
+    const mobileWelcome=document.getElementById('mobile-welcome');
+    let mobileWasFullscreen=false, orientationRequested=false, mobileAttempt=0;
+    function fullElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    function lockLandscape() {
+      if(!phone || !fullElement() || orientationRequested) return;
+      try {
+        if(screen.orientation?.lock) {
+          orientationRequested=true;
+          Promise.resolve(screen.orientation.lock('landscape')).catch(()=>{ orientationRequested=false; });
+        }
+      } catch(e) { orientationRequested=false; }
+    }
+    function unlockLandscape() {
+      try { if(orientationRequested && screen.orientation?.unlock) screen.orientation.unlock(); } catch(e) {}
+      orientationRequested=false;
+    }
+    function requestMobileFullscreen() {
+      if(!phone || fullElement()) return;
+      const root=document.documentElement, enter=root.requestFullscreen || root.webkitRequestFullscreen;
+      if(!enter) return;
+      try {
+        const result=enter===root.requestFullscreen ? enter.call(root,{navigationUI:'hide'}) : enter.call(root);
+        if(result?.then) result.then(lockLandscape).catch(()=>{});
+      } catch(e) { /* Some browsers require manual rotation or do not support fullscreen. */ }
+    }
+    function resetMobile() {
+      ++mobileAttempt; started=false; playing=false; seconds=4; last=0; nextFrame=0;
+      audio.pause(); try { audio.currentTime=0; } catch(e) {}
+      overlay.hidden=false; sound.hidden=true; mobileExit.hidden=true; mobileHint.hidden=true;
+      mobileThanks.hidden=true; celebrate.disabled=false; status.textContent='';
+      draw(); celebrate.focus({preventScroll:true});
+    }
+    function finishMobileExit() {
+      const exit=document.exitFullscreen || document.webkitExitFullscreen;
+      mobileWasFullscreen=false; unlockLandscape();
+      if(fullElement() && exit) {
+        try { const result=exit.call(document); if(result?.catch) result.catch(()=>{}); } catch(e) {}
+      }
+      resetMobile();
+    }
+    function mobileFullscreenChanged() {
+      if(!phone) return;
+      if(fullElement()) { mobileWasFullscreen=true; lockLandscape(); }
+      else if(mobileWasFullscreen) {
+        mobileWasFullscreen=false; unlockLandscape(); resetMobile();
+      }
+    }
+    document.addEventListener('fullscreenchange',mobileFullscreenChanged);
+    document.addEventListener('webkitfullscreenchange',mobileFullscreenChanged);
+    if(phone) {
+      mobileExit.addEventListener('click',()=>{ mobileThanks.hidden=false; mobileWelcome.focus(); });
+      mobileWelcome.addEventListener('click',finishMobileExit);
+      document.addEventListener('keydown',e=>{
+        if(mobileThanks.hidden) return;
+        if(e.key==='Tab') { e.preventDefault(); mobileWelcome.focus(); }
+        if(e.key==='Escape') { e.preventDefault(); mobileThanks.hidden=true; mobileExit.focus(); }
+      });
+      window.addEventListener('orientationchange',scheduleResize);
+    }
     function updateSound() {
       const on=!audio.paused;
       sound.textContent=on?'Music on':'Music off';
@@ -579,17 +673,24 @@
     }
     function begin() {
       started=true; overlay.hidden=true; sound.hidden=false;
+      if(phone) { mobileExit.hidden=false; mobileHint.hidden=false; }
       const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
       seconds=reduced?4:0; playing=!reduced; last=0; draw(); updateSound();
     }
     celebrate.addEventListener('click',()=>{
+      const attempt=phone ? ++mobileAttempt : 0;
+      if(phone) requestMobileFullscreen();
       celebrate.disabled=true; status.textContent='Loading music…';
-      audio.play().then(()=>{ status.textContent=''; begin(); }).catch(()=>{
+      audio.play().then(()=>{ if(phone && attempt!==mobileAttempt) return; status.textContent=''; begin(); }).catch(()=>{
+        if(phone && attempt!==mobileAttempt) return;
         celebrate.disabled=false;
         status.textContent='Music could not start. Try again or continue without music.';
       });
     });
-    silent.addEventListener('click',()=>{ audio.pause(); begin(); });
+    silent.addEventListener('click',()=>{
+      if(phone) { ++mobileAttempt; requestMobileFullscreen(); }
+      audio.pause(); begin();
+    });
     sound.addEventListener('click',()=>{
       if(audio.paused) audio.play().then(updateSound).catch(()=>{
         sound.textContent='Music unavailable'; sound.setAttribute('aria-pressed','false');
