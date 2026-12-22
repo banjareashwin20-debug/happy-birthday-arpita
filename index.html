@@ -533,10 +533,12 @@
       compact=matchMedia('(pointer: coarse)').matches || Math.min(width,height)<=600;
       SX=compact?2:3; SY=compact?3:5;
       mobileFps=30; drawAverage=0; measuredFrames=0;
-      const ratio=Math.min(window.devicePixelRatio||1,compact?1.25:2,(compact?1500:2560)/width,(compact?1400:1600)/height);
+      const ratio=Math.min(window.devicePixelRatio||1,phone?1.5:compact?1.25:2,
+        (phone?1800:compact?1500:2560)/width,(compact?1400:1600)/height);
       art.width=Math.max(1,Math.round(width*ratio)); art.height=Math.max(1,Math.round(height*ratio));
-      COLS=compact?Math.max(78,Math.min(150,Math.round(view.w/3.1))):Math.max(96,Math.min(400,Math.round(view.w/2.245)));
-      ROWS=Math.max(compact?40:48,Math.min(compact?230:340,Math.round(COLS*.624/aspect)));
+      COLS=phone?Math.max(200,Math.min(270,Math.round(view.w/3.1))):
+        compact?Math.max(78,Math.min(150,Math.round(view.w/3.1))):Math.max(96,Math.min(400,Math.round(view.w/2.245)));
+      ROWS=Math.max(compact?40:48,Math.min(phone?210:compact?230:340,Math.round(COLS*.624/aspect)));
       cw=view.w/COLS; ch=view.h/ROWS;
       scene.width=COLS*SX; scene.height=ROWS*SY; ids.width=COLS; ids.height=ROWS;
       wideDust=Array.from({length:compact?130:450},(_,i)=>({
